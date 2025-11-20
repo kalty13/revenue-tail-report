@@ -687,9 +687,10 @@
     // === ROAS M5 benchmarks: spend share by cohort month (factual vs expected) ===
     const ROAS_BENCH = {
       labels: ["2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10"],
-      // factual shares for 2025-01 … 2025-06, expected shares (M0 → M5) used only for 2025-07 … 2025-10
-      share30_fact: [97.5, 82.3, 64.3, 55.5, 93.8, 94.4, 99.6, 100.0, 99.1, 100.0],
-      share50_fact: [95.5, 80.4, 16.8, 0.4, 62.2, 48.8, 45.1, 0.0, 94.8, 94.9],
+      // factual shares for 2025-01 … 2025-06 (M5 fully matured)
+      share30_fact: [97.5, 82.3, 64.3, 55.5, 93.8, 94.4, null, null, null, null],
+      share50_fact: [95.5, 80.4, 16.8, 0.4, 62.2, 48.8, null, null, null, null],
+      // expected shares (M0 → M5 growth) only for 2025-07 … 2025-10
       share30_exp:  [null, null, null, null, null, null, 99.6, 100.0, 98.3, 100.0],
       share50_exp:  [null, null, null, null, null, null, 96.3, 100.0, 97.1, 100.0]
     };
