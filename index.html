@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Revenue Tail Report</title>
+  <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #05060a;
+      --bg-elevated: #0f1117;
+      --border-subtle: #1e2230;
+      --accent: #4f46e5;
+      --accent-soft: rgba(79,70,229,0.15);
+      --text: #f9fafb;
+      --text-muted: #9ca3af;
+      --danger: #f97373;
+      --radius-xl: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif;
+      background: radial-gradient(circle at top, #111827 0, #020617 45%, #000 100%);
+      color: var(--text);
+      padding: 24px;
+    }
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 24px;
+    }
+    header h1 {
+      font-size: 28px;
+      letter-spacing: 0.02em;
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    header h1 span.badge {
+      font-size: 11px;
+      text-transform: uppercase;
+      background: var(--accent-soft);
+      border-radius: 999px;
+      padding: 2px 10px;
+      border: 1px solid rgba(129,140,248,0.4);
+    }
+    header p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 13px;
+      max-width: 640px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 2.1fr) minmax(0, 1.2fr);
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: linear-gradient(145deg, rgba(15,23,42,0.96), rgba(5,6,10,0.96));
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--border-subtle);
+      box-shadow:
+        0 18px 45px rgba(15,23,42,0.75),
+        0 0 0 1px rgba(148,163,184,0.08);
+      padding: 16px 18px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top right, rgba(79,70,229,0.16), transparent 55%);
+      opacity: 0.9;
+      pointer-events: none;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      position: relative;
+      z-index: 1;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: #e5e7eb;
+    }
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .pill {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.45);
+      background: rgba(15,23,42,0.9);
+      color: #e5e7eb;
+      white-space: nowrap;
+    }
+    #ltv-chart {
+      width: 100%;
+      height: 360px;
+      position: relative;
+      z-index: 1;
+    }
+    .table-wrapper {
+      position: relative;
+      z-index: 1;
+      margin-top: 8px;
+      border-radius: 14px;
+      border: 1px solid rgba(31,41,55,0.9);
+      background: radial-gradient(circle at top left, rgba(15,118,110,0.25), transparent 55%);
+      overflow: hidden;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    thead {
+      background: linear-gradient(90deg, rgba(15,23,42,0.96), rgba(15,23,42,0.8));
+    }
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(30,41,59,0.8);
+      text-align: right;
+      white-space: nowrap;
+    }
+    th:first-child, td:first-child { text-align: left; }
+    tbody tr:nth-child(even) td {
+      background: rgba(15,23,42,0.7);
+    }
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .tag {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(17,24,39,0.96);
+      border: 1px solid rgba(55,65,81,0.9);
+      color: var(--text-muted);
+    }
+    .tag.subs { border-color: rgba(16,185,129,0.8); color: #bbf7d0; }
+    .tag.ads  { border-color: rgba(252,211,77,0.8); color: #fef9c3; }
+    .tag.all  { border-color: rgba(96,165,250,0.8); color: #dbeafe; }
+    .footnote {
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      position: relative;
+      z-index: 1;
+    }
+    .method {
+      font-size: 12px;
+      color: var(--text-muted);
+      position: relative;
+      z-index: 1;
+      line-height: 1.5;
+    }
+    .method ul {
+      padding-left: 18px;
+      margin: 6px 0 0;
+    }
+    .method li {
+      margin-bottom: 3px;
+    }
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      #ltv-chart { height: 320px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1>
+        Revenue Tail Report
+        <span class="badge">Cohort tails · 11M horizon</span>
+      </h1>
+      <p>
+        Report shows how quickly cohorts accumulate revenue over time and provides ready-to-use
+        multipliers to project full 11-month LTV from partial data, separately for Total, Ads, and Subscriptions.
+      </p>
+    </header>
+
+    <div class="grid">
+      <!-- Chart card -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Cohort revenue &amp; ROAS accumulation</div>
+            <div class="card-subtitle">
+              Average share of final 11-month value (LTV / ROAS) by cohort age (m0, m2, m5, m8, m11)
+            </div>
+          </div>
+          <div class="pill">Source: Adjust export · filtered to realized months only</div>
+        </div>
+        <div id="ltv-chart"></div>
+        <div class="footnote">
+          Solid lines = cumulative share of final LTV / ROAS. Ads saturate fastest, subscriptions have the longest tail.
+        </div>
+      </section>
+
+      <!-- Coefficients card -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Tail multipliers</div>
+            <div class="card-subtitle">
+              Use these to project full 11-month LTV from observed revenue. The same multipliers apply to ROAS, since cohort cost is fixed over time.
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>from m0</th>
+                <th>from m2</th>
+                <th>from m5</th>
+                <th>from m8</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="tag all">Total</span></td>
+                <td>× 1.48</td>
+                <td>× 1.19</td>
+                <td>× 1.07</td>
+                <td>× 1.03</td>
+              </tr>
+              <tr>
+                <td><span class="tag ads">Ads</span></td>
+                <td>× 1.15</td>
+                <td>× 1.07</td>
+                <td>× 1.03</td>
+                <td>× 1.01</td>
+              </tr>
+              <tr>
+                <td><span class="tag subs">Subs</span></td>
+                <td>× 1.80</td>
+                <td>× 1.27</td>
+                <td>× 1.10</td>
+                <td>× 1.04</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="footnote">
+          Example: if you see only m2 subscription revenue for a cohort, its projected 11M LTV is
+          <strong>revenue_total_m2 × 1.27</strong>. The same factor applies if you plug in ROAS_m2 instead of revenue.
+        </div>
+      </section>
+    </div>
+
+    <!-- Per-cohort factual curves -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">LTV growth vs M0 by cohort</div>
+          <div class="card-subtitle">
+            Total revenue (Ads + Subs) as % of M0 (M0 = 100) for each cohort month, factual realized periods only (from 2024-01).
+          </div>
+        </div>
+        <div class="pill">Each line = one cohort month</div>
+      </div>
+      <div id="cohort-chart" style="width:100%;height:360px;position:relative;z-index:1;"></div>
+      <div class="footnote">
+        Points show how much each cohort has grown vs its own M0. Missing points = month hasn&apos;t fully matured for that horizon yet.
+      </div>
+    </section>
+
+    
+
+    <!-- M0 revenue mix by cohort -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">M0 revenue mix by cohort</div>
+          <div class="card-subtitle">
+            Share of Ad vs Subscription revenue in month 0 (M0) for each cohort start month.
+          </div>
+        </div>
+        <div class="pill">Structure at M0 only</div>
+      </div>
+      <div id="mix-chart" style="width:100%;height:320px;position:relative;z-index:1;"></div>
+      <div class="footnote">
+        Lines show what % of M0 comes from Ads vs Subscriptions. For each cohort month the two lines sum to 100%.
+      </div>
+    </section>
+    <!-- Payback horizon by cohort (ROAS) -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Payback horizon by cohort (ROAS ≥ 1.0×)</div>
+          <div class="card-subtitle">
+            Earliest cohort age where total ROAS (total revenue / cost) reaches or exceeds 1.0 for each cohort month.
+          </div>
+        </div>
+        <div class="pill">Total ROAS · Ads + Subs</div>
+      </div>
+      <div id="payback-chart" style="width:100%;height:320px;position:relative;z-index:1;"></div>
+      <div class="footnote">
+        Dots show the first horizon where ROAS ≥ 1.0×. Missing dots mean the cohort has not yet reached payback for the observed horizons (m0, m2, m5, m8, m11).
+      </div>
+    </section>
+    <!-- ROAS M5 benchmarks: spend share by cohort month -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">ROAS M5 benchmarks · spend share by cohort month</div>
+          <div class="card-subtitle">
+            For cohorts 2025-01 … 2025-06: share of spend in campaigns with factual ROAS_M5 ≥ 30% and ≥ 50%. For 2025-07 … 2025-10: same but using expected ROAS_M5 based on M0 tails.
+          </div>
+        </div>
+        <div class="pill">Per-month view · M5</div>
+      </div>
+      <div id="roas-bench-chart" style="width:100%;height:340px;position:relative;z-index:1;"></div>
+      <div class="footnote">
+        Bars show what % of monthly spend sits in campaigns that meet a given ROAS M5 bench. 2025-01 … 2025-06 use factual M5, 2025-07 … 2025-10 use expected M5 (via M0 → M5 growth factor). Use this to see how aggressive it is to move the target from 30% to 50% by cohort month.
+      </div>
+    </section>
+    <!-- Methodology card -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Methodology</div>
+          <div class="card-subtitle">How tails and multipliers are calculated from raw data.</div>
+        </div>
+      </div>
+      <div class="method">
+        <ul>
+          <li>Input: monthly cohorts with <code>all_revenue_total_m0/2/5/8/11</code>, <code>ad_revenue_total_*</code>, <code>revenue_total_*</code>.</li>
+          <li>Future periods are removed: for each cohort we drop any <code>mK</code> where <code>month + K</code> months is later than 2025-11-01.</li>
+          <li>For cohorts that already lived 11 months (2024-01 … 2024-12), we compute the average share of final LTV at m0, m2, m5, m8, m11.</li>
+          <li>Tail multipliers are simply <code>1 / share_mK</code>, i.e. Final LTV ≈ Observed LTV at mK × Multiplier.</li>
+          <li>All numbers on this page are hard-coded based on that calculation; no backend or external API is required.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // === Derived from your CSV after filtering future months (cutoff 2025-11-01) ===
+    const COEFFS = {
+      all: {
+        shares: { m0: 0.6764479614, m2: 0.8430410644, m5: 0.9332801459, m8: 0.9744922583, m11: 1.0 }
+      },
+      ad: {
+        shares: { m0: 0.8714632448, m2: 0.9353350554, m5: 0.9710667853, m8: 0.9887459725, m11: 1.0 }
+      },
+      sub: {
+        shares: { m0: 0.5552738073, m2: 0.7866421348, m5: 0.9103768049, m8: 0.9660080638, m11: 1.0 }
+      }
+    };
+
+    const lifePoints = [0, 2, 5, 8, 11];
+
+    function makeTrace(key, label, colorIndex) {
+      const shares = COEFFS[key].shares;
+      const x = lifePoints;
+      const y = lifePoints.map(m => (shares["m" + m] ?? null) * 100);
+
+      const palette = [
+        "#60a5fa", // blue - total
+        "#facc15", // yellow - ads
+        "#34d399"  // green - subs
+      ];
+      const color = palette[colorIndex % palette.length];
+
+      return {
+        x,
+        y,
+        name: label,
+        mode: "lines+markers",
+        line: { width: 3, color },
+        marker: { size: 7, symbol: "circle", line: { width: 1, color: "#020617" } },
+        hovertemplate: "%{x} months → %{y:.1f}% of final LTV<extra>" + label + "</extra>"
+      };
+    }
+
+    const data = [
+      makeTrace("all", "Total revenue (Ads + Subs)", 0),
+      makeTrace("ad",  "Ad revenue only", 1),
+      makeTrace("sub", "Subscriptions only", 2)
+    ];
+
+    const layout = {
+      paper_bgcolor: "rgba(0,0,0,0)",
+      plot_bgcolor: "rgba(15,23,42,0.9)",
+      margin: { l: 55, r: 10, t: 10, b: 45 },
+      xaxis: {
+        title: { text: "Cohort age (months)", font: { size: 11, color: "#9ca3af" } },
+        tickmode: "array",
+        tickvals: lifePoints,
+        ticktext: ["m0", "m2", "m5", "m8", "m11"],
+        gridcolor: "rgba(31,41,55,0.9)",
+        linecolor: "rgba(55,65,81,0.9)",
+        tickfont: { color: "#9ca3af", size: 11 }
+      },
+      yaxis: {
+        title: { text: "% of final 11M LTV / ROAS", font: { size: 11, color: "#9ca3af" } },
+        rangemode: "tozero",
+        gridcolor: "rgba(31,41,55,0.9)",
+        linecolor: "rgba(55,65,81,0.9)",
+        tickformat: ".0f",
+        ticksuffix: "%",
+        tickfont: { color: "#9ca3af", size: 11 }
+      },
+      legend: {
+        orientation: "h",
+        yanchor: "bottom",
+        y: 1.02,
+        xanchor: "left",
+        x: 0,
+        font: { size: 11, color: "#e5e7eb" },
+        bgcolor: "rgba(15,23,42,0.85)",
+        bordercolor: "rgba(31,41,55,0.9)",
+        borderwidth: 1
+      }
+    };
+
+    const config = {
+      responsive: true,
+      displaylogo: false,
+      modeBarButtonsToRemove: [
+        "select2d", "lasso2d", "autoScale2d", "hoverClosestCartesian", "hoverCompareCartesian"
+      ]
+    };
+
+    Plotly.newPlot("ltv-chart", data, layout, config);
+
+    // === Factual per-cohort curves (Total revenue, Ads + Subs) ===
+    const COHORT_SERIES_ALL = [
+      { label: "2024-01", y: [15551.5602, 18687.8053, 20263.7404, 20927.3544, 21432.0316] },
+      { label: "2024-02", y: [12781.0645, 15737.7127, 17384.9076, 18310.4657, 18708.1742] },
+      { label: "2024-03", y: [15754.9059, 19800.5067, 21290.8063, 21777.6894, 22388.2821] },
+      { label: "2024-04", y: [16619.4126, 21036.9294, 23291.5188, 24641.5942, 25337.367] },
+      { label: "2024-05", y: [19479.2198, 25461.5992, 28761.3509, 29880.8469, 30667.5462] },
+      { label: "2024-06", y: [18444.0541, 22724.7789, 24594.5227, 25947.5978, 26617.3887] },
+      { label: "2024-07", y: [17211.257, 22294.6597, 24876.9191, 26158.3904, 26840.025] },
+      { label: "2024-08", y: [20245.1407, 24934.0521, 28478.9638, 29818.2941, 30325.8983] },
+      { label: "2024-09", y: [12615.3644, 16123.4371, 18529.3994, 19230.6242, 19844.759] },
+      { label: "2024-10", y: [9289.481, 11860.5421, 13793.1004, 14844.915, 15599.7592] },
+      { label: "2024-11", y: [23181.8671, 27638.4771, 29172.2564, 29641.0043, 29949.5868] },
+      { label: "2024-12", y: [28371.6412, 34368.5228, 37518.1481, 39180.7548, 40142.7408] },
+      { label: "2025-01", y: [16257.9443, 20994.6382, 23357.2545, 24507.6091, null] },
+      { label: "2025-02", y: [16194.3579, 22669.8278, 25574.6949, 27042.2495, null] },
+      { label: "2025-03", y: [10103.7762, 12702.9114, 14178.853, 14976.0906, null] },
+      { label: "2025-04", y: [9831.2219, 12178.4549, 13532.146, null, null] },
+      { label: "2025-05", y: [7386.4303, 9541.1834, 10775.0866, null, null] },
+      { label: "2025-06", y: [7774.75, 10595.9507, 11452.2147, null, null] },
+      { label: "2025-07", y: [19732.7922, 25317.3068, null, null, null] },
+      { label: "2025-08", y: [27293.181, 35955.3503, null, null, null] },
+      { label: "2025-09", y: [21359.9987, 26860.01, null, null, null] },
+      { label: "2025-10", y: [19108.2699, null, null, null, null] }
+    ];
+
+
+    function makeHorizonTraces() {
+      const cohortMonths = COHORT_SERIES_ALL.map(c => c.label);
+
+      // lifePoints indices: 0 -> m0, 1 -> m2, 2 -> m5, 3 -> m8, 4 -> m11
+      const horizons = [
+        { idx: 0, label: "M0 (baseline = 100)", color: "#e5e7eb" },
+        { idx: 1, label: "M2 (M0 = 100)",       color: "#60a5fa" },
+        { idx: 2, label: "M5 (M0 = 100)",       color: "#34d399" },
+        { idx: 3, label: "M8 (M0 = 100)",       color: "#f97316" },
+        { idx: 4, label: "M11 (M0 = 100)",      color: "#a855f7" }
+      ];
+
+      return horizons.map(h => {
+        const y = COHORT_SERIES_ALL.map(c => {
+          const base = c.y[0];
+          const val  = c.y[h.idx];
+          if (base == null || base === 0 || val == null) return null;
+          return (val / base) * 100.0;
+        });
+
+        return {
+          x: cohortMonths,
+          y,
+          name: h.label,
+          mode: "lines+markers",
+          line: {
+            width: h.idx === 0 ? 1.5 : 2.2,
+            dash: h.idx === 0 ? "dot" : "solid",
+            color: h.color
+          },
+          marker: {
+            size: h.idx === 0 ? 4 : 6,
+            line: { width: 0 }
+          },
+          hovertemplate:
+            "Cohort %{x}<br>" +
+            h.label +
+            "<br>%{y:.0f}% of M0<extra></extra>"
+        };
+      });
+    }
+
+    const cohortLayout = {
+      paper_bgcolor: "rgba(0,0,0,0)",
+      plot_bgcolor: "rgba(15,23,42,0.9)",
+      margin: { l: 55, r: 10, t: 10, b: 70 },
+      xaxis: {
+        title: { text: "Cohort start month (YYYY-MM)", font: { size: 11, color: "#9ca3af" } },
+        tickangle: -45,
+        gridcolor: "rgba(31,41,55,0.4)",
+        linecolor: "rgba(55,65,81,0.9)",
+        tickfont: { color: "#9ca3af", size: 10 }
+      },
+      yaxis: {
+        title: { text: "Revenue at Mx as % of M0", font: { size: 11, color: "#9ca3af" } },
+        rangemode: "tozero",
+        gridcolor: "rgba(31,41,55,0.9)",
+        linecolor: "rgba(55,65,81,0.9)",
+        tickfont: { color: "#9ca3af", size: 11 },
+        ticksuffix: "%"
+      },
+      legend: {
+        orientation: "h",
+        yanchor: "bottom",
+        y: 1.02,
+        xanchor: "left",
+        x: 0,
+        font: { size: 10, color: "#e5e7eb" },
+        bgcolor: "rgba(15,23,42,0.85)",
+        bordercolor: "rgba(31,41,55,0.9)",
+        borderwidth: 1
+      }
+    };
+
+    Plotly.newPlot("cohort-chart", makeHorizonTraces(), cohortLayout, config);
+
+    // === M0 revenue structure (Ads vs Subs) by cohort ===
+    const M0_MIX = {
+      labels: [
+        "2024-01","2024-02","2024-03","2024-04","2024-05","2024-06",
+        "2024-07","2024-08","2024-09","2024-10","2024-11","2024-12",
+        "2025-01","2025-02","2025-03","2025-04","2025-05","2025-06",
+        "2025-07","2025-08","2025-09","2025-10"
+      ],
+      ad:  [60.8,53.2,53.3,47.8,42.0,42.9,43.3,50.2,44.6,49.7,54.9,53.4,50.5,33.0,41.6,50.6,46.5,31.3,28.6,27.9,33.8,30.6],
+      subs:[39.2,46.8,46.7,52.2,58.0,57.1,56.7,49.8,55.4,50.3,45.1,46.6,49.5,67.0,58.4,49.4,53.5,68.7,71.4,72.1,66.2,69.4]
+    };
+
+    function makeMixTraces() {
+      return [
+        {
+          x: M0_MIX.labels,
+          y: M0_MIX.ad,
+          name: "Ads share (M0)",
+          type: "scatter",
+          mode: "lines",
+          stackgroup: "one",
+          fill: "tozeroy",
+          line: { width: 1.8, color: "#facc15" },
+          hovertemplate: "Cohort %{x}<br>Ads: %{y:.1f}% of M0<extra></extra>"
+        },
+        {
+          x: M0_MIX.labels,
+          y: M0_MIX.subs,
+          name: "Subs share (M0)",
+          type: "scatter",
+          mode: "lines",
+          stackgroup: "one",
+          fill: "tonexty",
+          line: { width: 1.8, color: "#34d399" },
+          hovertemplate: "Cohort %{x}<br>Subs: %{y:.1f}% of M0<extra></extra>"
+        }
+      ];
+    }
+
+    const mixLayout = {
+      paper_bgcolor: "rgba(0,0,0,0)",
+      plot_bgcolor: "rgba(15,23,42,0.9)",
+      margin: { l: 55, r: 10, t: 10, b: 70 },
+      xaxis: {
+        title: { text: "Cohort start month (YYYY-MM)", font: { size: 11, color: "#9ca3af" } },
+        tickangle: -45,
+        gridcolor: "rgba(31,41,55,0.4)",
+        linecolor: "rgba(55,65,81,0.9)",
+        tickfont: { color: "#9ca3af", size: 10 }
+      },
+      yaxis: {
+        title: { text: "Share of M0 revenue", font: { size: 11, color: "#9ca3af" } },
+        rangemode: "tozero",
+        gridcolor: "rgba(31,41,55,0.9)",
+        linecolor: "rgba(55,65,81,0.9)",
+        tickfont: { color: "#9ca3af", size: 11 },
+        ticksuffix: "%",
+        range: [0, 100]
+      },
+      legend: {
+        orientation: "h",
+        yanchor: "bottom",
+        y: 1.02,
+        xanchor: "left",
+        x: 0,
+        font: { size: 10, color: "#e5e7eb" },
+        bgcolor: "rgba(15,23,42,0.85)",
+        bordercolor: "rgba(31,41,55,0.9)",
+        borderwidth: 1
+      }
+    };
+
+    Plotly.newPlot("mix-chart", makeMixTraces(), mixLayout, config);
+
+    // === Payback horizon by cohort (Total ROAS ≥ 1.0×) ===
+    const PAYBACK = {
+      labels: [
+        "2024-01","2024-02","2024-03","2024-04","2024-05","2024-06",
+        "2024-07","2024-08","2024-09","2024-10","2024-11","2024-12",
+        "2025-01","2025-02","2025-03","2025-04","2025-05","2025-06",
+        "2025-07","2025-08","2025-09","2025-10"
+      ],
+      // Payback month in cohort age: 0, 2, 5, 8, 11 (or null if not yet paid back)
+      months: [2,0,2,2,0,0,0,11,2,2,2,5,0,2,null,null,2,2,2,2,null,null]
+    };
+
+    const paybackTrace = {
+      x: PAYBACK.labels,
+      y: PAYBACK.months,
+      mode: "lines+markers",
+      name: "Payback horizon",
+      line: {
+        width: 2.2,
+        color: "#60a5fa"
+      },
+      marker: {
+        size: 7,
+        line: { width: 0 }
+      },
+      hovertemplate:
+        "Cohort %{x}<br>" +
+        "First horizon ≥ 1.0× ROAS: m%{y:.0f}<extra></extra>"
+    };
+
+    const paybackLayout = {
+      paper_bgcolor: "rgba(0,0,0,0)",
+      plot_bgcolor: "rgba(15,23,42,0.9)",
+      margin: { l: 55, r: 10, t: 10, b: 70 },
+      xaxis: {
+        title: { text: "Cohort start month (YYYY-MM)", font: { size: 11, color: "#9ca3af" } },
+        tickangle: -45,
+        gridcolor: "rgba(31,41,55,0.4)",
+        linecolor: "rgba(55,65,81,0.9)",
+        tickfont: { color: "#9ca3af", size: 10 }
+      },
+      yaxis: {
+        title: { text: "Payback horizon (cohort age, months)", font: { size: 11, color: "#9ca3af" } },
+        rangemode: "tozero",
+        gridcolor: "rgba(31,41,55,0.9)",
+        linecolor: "rgba(55,65,81,0.9)",
+        tickfont: { color: "#9ca3af", size: 11 },
+        tickmode: "array",
+        tickvals: [0, 2, 5, 8, 11],
+        ticktext: ["m0", "m2", "m5", "m8", "m11"]
+      },
+      showlegend: false
+    };
+
+    Plotly.newPlot("payback-chart", [paybackTrace], paybackLayout, config);
+
+    // === ROAS M5 benchmarks: spend share by cohort month (factual vs expected) ===
+    const ROAS_BENCH = {
+      labels: ["2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10"],
+      // factual shares for 2025-01 … 2025-06, expected shares (M0 → M5) used only for 2025-07 … 2025-10
+      share30_fact: [97.5, 82.3, 64.3, 55.5, 93.8, 94.4, 99.6, 100.0, 99.1, 100.0],
+      share50_fact: [95.5, 80.4, 16.8, 0.4, 62.2, 48.8, 45.1, 0.0, 94.8, 94.9],
+      share30_exp:  [null, null, null, null, null, null, 99.6, 100.0, 98.3, 100.0],
+      share50_exp:  [null, null, null, null, null, null, 96.3, 100.0, 97.1, 100.0]
+    };
+
+    const roasBenchTraces = [
+      {
+        type: "bar",
+        name: "ROAS_M5 ≥ 30% (actual)",
+        x: ROAS_BENCH.labels,
+        y: ROAS_BENCH.share30_fact,
+        marker: { line: { width: 0 }, color: "#60a5fa" },
+        hovertemplate:
+          "Cohort %{x}<br>" +
+          "Actual spend with ROAS_M5 ≥ 30%: %{y:.1f}%<extra></extra>"
+      },
+      {
+        type: "bar",
+        name: "ROAS_M5 ≥ 50% (actual)",
+        x: ROAS_BENCH.labels,
+        y: ROAS_BENCH.share50_fact,
+        marker: { line: { width: 0 }, color: "#a855f7" },
+        hovertemplate:
+          "Cohort %{x}<br>" +
+          "Actual spend with ROAS_M5 ≥ 50%: %{y:.1f}%<extra></extra>"
+      },
+      {
+        type: "bar",
+        name: "ROAS_M5 ≥ 30% (expected)",
+        x: ROAS_BENCH.labels,
+        y: ROAS_BENCH.share30_exp,
+        marker: { line: { width: 0 }, color: "#4b5563" },
+        hovertemplate:
+          "Cohort %{x}<br>" +
+          "Expected spend with ROAS_M5 ≥ 30%: %{y:.1f}%<extra></extra>"
+      },
+      {
+        type: "bar",
+        name: "ROAS_M5 ≥ 50% (expected)",
+        x: ROAS_BENCH.labels,
+        y: ROAS_BENCH.share50_exp,
+        marker: { line: { width: 0 }, color: "#9ca3af" },
+        hovertemplate:
+          "Cohort %{x}<br>" +
+          "Expected spend with ROAS_M5 ≥ 50%: %{y:.1f}%<extra></extra>"
+      }
+    ];
+
+    const roasBenchLayout = {
+      paper_bgcolor: "rgba(0,0,0,0)",
+      plot_bgcolor: "rgba(15,23,42,0.9)",
+      margin: { l: 55, r: 10, t: 10, b: 70 },
+      barmode: "group",
+      xaxis: {
+        title: { text: "Cohort start month (YYYY-MM)", font: { size: 11, color: "#9ca3af" } },
+        tickangle: -45,
+        gridcolor: "rgba(31,41,55,0.4)",
+        linecolor: "rgba(55,65,81,0.9)",
+        tickfont: { color: "#9ca3af", size: 10 }
+      },
+      yaxis: {
+        title: { text: "Spend share passing bench", font: { size: 11, color: "#9ca3af" } },
+        rangemode: "tozero",
+        gridcolor: "rgba(31,41,55,0.9)",
+        linecolor: "rgba(55,65,81,0.9)",
+        ticksuffix: "%",
+        tickfont: { color: "#9ca3af", size: 11 },
+        range: [0, 100]
+      },
+      legend: {
+        orientation: "h",
+        yanchor: "bottom",
+        y: 1.02,
+        xanchor: "left",
+        x: 0,
+        font: { size: 10, color: "#e5e7eb" },
+        bgcolor: "rgba(15,23,42,0.85)",
+        bordercolor: "rgba(31,41,55,0.9)",
+        borderwidth: 1
+      }
+    };
+
+    Plotly.newPlot("roas-bench-chart", roasBenchTraces, roasBenchLayout, config);
+
+  </script>
+</body>
+</html>
